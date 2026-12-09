@@ -512,12 +512,13 @@ function parseResult(){
   const r=resultFromParams(p);r.edit='edit' in p;return r;
 }
 function resultHash(r){return '#m='+r.m.join(',')+(r.u.length?'&u='+r.u.map(i=>i+1).join(','):'')+(r.cards.length?'&c='+r.cards.map(x=>x.k+(x.i+1)).join(','):'')+(r.n?'&n='+encodeURIComponent(r.n.replace(/\s+/g,'_')):'')}
-function geo(cx,cy,R,i,v){const a=(-90+60*i)*Math.PI/180;const q=Math.max(0.04,(v-40)/60);return [cx+R*q*Math.cos(a),cy+R*q*Math.sin(a)]}
+function geo(cx,cy,R,i,v){const a=(-90+60*i)*Math.PI/180;const q=Math.max(0.03,Math.min(1,v/100));return [cx+R*q*Math.cos(a),cy+R*q*Math.sin(a)]}
 function radarSVG(m,u){
-  const cx=210,cy=200,R=125,f=x=>x.toFixed(1),est=i=>u.includes(i);
+  const cx=210,cy=200,R=140,f=x=>x.toFixed(1),est=i=>u.includes(i);
   let s=`<svg viewBox="0 0 420 392" role="img" aria-label="6각형 협상 성향 지도: ${AXES.map((a,i)=>a+' '+m[i]+'점'+(est(i)?' AI 추론':'')).join(', ')}">`;
-  for(let k=1;k<=5;k++)s+=`<polygon points="${AXES.map((_,i)=>geo(cx,cy,R,i,40+12*k).map(f).join(',')).join(' ')}" fill="${k===5?'rgba(255,255,255,.04)':'none'}" stroke="rgba(255,255,255,${k===5?.35:.16})" stroke-width="1"/>`;
+  for(let k=1;k<=5;k++)s+=`<polygon points="${AXES.map((_,i)=>geo(cx,cy,R,i,20*k).map(f).join(',')).join(' ')}" fill="${k===5?'rgba(255,255,255,.04)':'none'}" stroke="rgba(255,255,255,${k===5?.35:.16})" stroke-width="1"/>`;
   AXES.forEach((_,i)=>{const [x,y]=geo(cx,cy,R,i,100);s+=`<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="rgba(255,255,255,.16)"/>`});
+  [20,40,60,80].forEach(t=>{s+=`<text x="${cx+5}" y="${f(cy-R*t/100)}" style="font-size:10px;font-weight:500;fill:rgba(255,255,255,.55)" dominant-baseline="middle">${t}</text>`});
   s+=`<polygon points="${m.map((v,i)=>geo(cx,cy,R,i,v).map(f).join(',')).join(' ')}" fill="rgba(255,192,0,.30)" stroke="#ffc000" stroke-width="3" stroke-linejoin="round"/>`;
   m.forEach((v,i)=>{const [x,y]=geo(cx,cy,R,i,v);s+=est(i)?`<circle cx="${f(x)}" cy="${f(y)}" r="6" fill="#363636" stroke="#ffc000" stroke-width="2.5"/>`:`<circle cx="${f(x)}" cy="${f(y)}" r="5.5" fill="#ffc000"/>`});
   AXES.forEach((a,i)=>{
@@ -527,7 +528,7 @@ function radarSVG(m,u){
   return s+'</svg>';
 }
 function personaLine(n){return n?`당신은 ‘${n}’ 협상가입니다.`:'AI가 그린 나의 협상 성향'}
-function barsHTML(r){return `<ul class="bars">${AXES.map((a,i)=>`<li><span class="ax">${a}</span><span class="track"><span class="fill${r.u.includes(i)?' est':''}" style="width:${Math.max(4,Math.round((r.m[i]-40)/60*100))}%"></span></span><span class="num">${r.m[i]}${r.u.includes(i)?'<small>AI 추론</small>':''}</span></li>`).join('')}</ul>`}
+function barsHTML(r){return `<ul class="bars">${AXES.map((a,i)=>`<li><span class="ax">${a}</span><span class="track"><span class="fill${r.u.includes(i)?' est':''}" style="width:${Math.max(3,Math.min(100,Math.round(r.m[i])))}%"></span></span><span class="num">${r.m[i]}${r.u.includes(i)?'<small>AI 추론</small>':''}</span></li>`).join('')}</ul>`}
 function editorHTML(r){
   return `<div class="editor"><p class="lab">점수 고치기 <small>AI 답변 2번의 막대 점수와 다르면 여기서 맞춰 주세요</small></p>
   ${AXES.map((a,i)=>`<div class="erow"><span class="ax">${a}</span><button type="button" class="step" data-ax="${i}" data-d="-1" aria-label="${a} 낮추기">−</button><input type="number" class="evn" id="ev${i}" data-ax="${i}" min="50" max="100" step="1" inputmode="numeric" value="${r.m[i]}" aria-label="${a} 점수"><button type="button" class="step" data-ax="${i}" data-d="1" aria-label="${a} 높이기">+</button><label class="estc"><input type="checkbox" data-est="${i}" ${r.u.includes(i)?'checked':''}> AI 추론</label></div>`).join('')}
@@ -546,7 +547,7 @@ function renderResult(r,ans){
   ${notice?`<p class="notice" role="status">${notice}</p>`:''}
   ${editTop?editBox:''}
   <div class="resgrid">
-    <div><div class="radarbox">${radarSVG(r.m,r.u)}</div><p class="legend">바깥쪽일수록 강합니다(50~100점). 빈 점은 직접 근거가 없어 AI가 다른 카드로 짐작한 ‘AI 추론’ 축입니다.</p></div>
+    <div><div class="radarbox">${radarSVG(r.m,r.u)}</div><p class="legend">점수를 그대로 그립니다(한 칸 20점, 바깥 끝 100점). 빈 점은 직접 근거가 없어 AI가 다른 카드로 짐작한 ‘AI 추론’ 축입니다.</p></div>
     <div>${barsHTML(r)}${cards?`<p class="lab" style="margin-top:18px">내가 고른 카드</p><ul class="mycards list">${cards}</ul>`:''}</div>
   </div>
   ${editTop?'':editBox}
@@ -584,7 +585,7 @@ async function shareImage(r){
   x.fillStyle='#ffffff';x.font=`800 44px ${F}`;lines.forEach((l,i)=>x.fillText(l,118,330+i*60));
   const R=230,cx=W/2,cy=Math.min(222+bh+385,H-150-40-(R+46+22+36));
   const poly=fn=>{x.beginPath();AXES.forEach((_,i)=>{const [px,py]=geo(cx,cy,R,i,fn(i));i?x.lineTo(px,py):x.moveTo(px,py)});x.closePath()};
-  for(let k=1;k<=5;k++){poly(()=>40+12*k);x.strokeStyle=`rgba(255,255,255,${k===5?.35:.16})`;x.lineWidth=2;x.stroke()}
+  for(let k=1;k<=5;k++){poly(()=>20*k);x.strokeStyle=`rgba(255,255,255,${k===5?.35:.16})`;x.lineWidth=2;x.stroke()}
   AXES.forEach((_,i)=>{const [px,py]=geo(cx,cy,R,i,100);x.beginPath();x.moveTo(cx,cy);x.lineTo(px,py);x.strokeStyle='rgba(255,255,255,.16)';x.stroke()});
   poly(i=>r.m[i]);x.fillStyle='rgba(255,192,0,0.30)';x.fill();x.strokeStyle='#ffc000';x.lineWidth=5;x.lineJoin='round';x.stroke();
   r.m.forEach((v,i)=>{const [px,py]=geo(cx,cy,R,i,v);x.beginPath();x.arc(px,py,10,0,7);if(r.u.includes(i)){x.fillStyle='#3f3f3f';x.fill();x.lineWidth=4;x.strokeStyle='#ffc000';x.stroke()}else{x.fillStyle='#ffc000';x.fill()}});
@@ -648,8 +649,9 @@ function resultFromParams(p){
 function radarImgLight(m,u){
   const cx=210,cy=200,R=125,f=x=>x.toFixed(1),est=i=>u.includes(i);
   let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 392" width="420" height="392"><rect width="420" height="392" fill="#ffffff"/>`;
-  for(let k=1;k<=5;k++)s+=`<polygon points="${AXES.map((_,i)=>geo(cx,cy,R,i,40+12*k).map(f).join(',')).join(' ')}" fill="${k===5?'#fafafa':'none'}" stroke="${k===5?'#b5b5b5':'#dddddd'}" stroke-width="1"/>`;
+  for(let k=1;k<=5;k++)s+=`<polygon points="${AXES.map((_,i)=>geo(cx,cy,R,i,20*k).map(f).join(',')).join(' ')}" fill="${k===5?'#fafafa':'none'}" stroke="${k===5?'#b5b5b5':'#dddddd'}" stroke-width="1"/>`;
   AXES.forEach((_,i)=>{const [x,y]=geo(cx,cy,R,i,100);s+=`<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="#dddddd"/>`});
+  [20,40,60,80].forEach(t=>{s+=`<text x="${cx+5}" y="${f(cy-R*t/100)}" style="font-size:10px;font-weight:500;fill:#9a9a9a;font-family:sans-serif" dominant-baseline="middle">${t}</text>`});
   s+=`<polygon points="${m.map((v,i)=>geo(cx,cy,R,i,v).map(f).join(',')).join(' ')}" fill="rgba(255,192,0,0.35)" stroke="#d99a00" stroke-width="3" stroke-linejoin="round"/>`;
   m.forEach((v,i)=>{const [x,y]=geo(cx,cy,R,i,v);s+=est(i)?`<circle cx="${f(x)}" cy="${f(y)}" r="6" fill="#ffffff" stroke="#d99a00" stroke-width="2.5"/>`:`<circle cx="${f(x)}" cy="${f(y)}" r="5.5" fill="#d99a00"/>`});
   AXES.forEach((a,i)=>{const [x,y]=geo(cx,cy,R,i,100);const up=(i===0||i===1||i===5);const dy=up?-40:24;
@@ -660,7 +662,7 @@ function sheetHTML(r,ans){
   const logo=(document.querySelector('header .logo')||{}).src||'';
   const today=new Date();const d=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
   const cards=r.cards.map(x=>{const c=CATS.find(c=>c.k===x.k);return `<li><b>${x.k}-${x.i+1}</b> ${esc(c.cards[x.i])}</li>`}).join('');
-  const bars=AXES.map((a,i)=>`<tr><td>${a}</td><td><span class="sbar"><span style="width:${Math.max(4,Math.round((r.m[i]-40)/60*100))}%" class="${r.u.includes(i)?'e':''}"></span></span></td><td class="sv">${r.m[i]}${r.u.includes(i)?' <small>AI 추론</small>':''}</td></tr>`).join('');
+  const bars=AXES.map((a,i)=>`<tr><td>${a}</td><td><span class="sbar"><span style="width:${Math.max(3,Math.min(100,Math.round(r.m[i])))}%" class="${r.u.includes(i)?'e':''}"></span></span></td><td class="sv">${r.m[i]}${r.u.includes(i)?' <small>AI 추론</small>':''}</td></tr>`).join('');
   const beh=BEH.map((b,i)=>S.beh[b.k]?`<li>${b.tag}: <b>${esc(S.beh[b.k])}</b></li>`:'').join('');
   const extra=(beh||S.pos||Number.isInteger(S.peer))?`<div class="sbox"><h5>입력 요약</h5><ul>${beh}${S.pos?`<li>주된 협상 위치: <b>${esc(S.pos)}</b></li>`:''}${Number.isInteger(S.peer)?`<li>짝이 고른 평가: <b>G-${S.peer+1}</b> ${esc(CATS[6].cards[S.peer])}</li>`:''}</ul></div>`:'';
   const body=ans&&ans.trim()?`<div class="sana"><h5>AI 분석 전문</h5>${mdToHTML(ans)}</div>`:'';
@@ -668,7 +670,7 @@ function sheetHTML(r,ans){
   <div class="shead">${logo?`<img src="${logo}" alt="BNSG">`:''}<div><p class="sk">NEGOCARD · BNSG</p><h3>협상카드 AI 성향 분석 결과지</h3></div><p class="sd">${d}<br>© 비즈니스협상전략그룹 류재언 변호사</p></div>
   <div class="spersona"><p class="pre">AI가 본 나의 협상 페르소나</p><p class="nm">${esc(personaLine(r.n))}</p></div>
   <div class="sgrid"><div class="sradar"><img src="${radarImgLight(r.m,r.u)}" alt="6각형 협상 성향 지도"></div>
-  <div><table class="sbars">${bars}</table><p class="snote">바깥쪽일수록 강함(50~100점) · 빈 점·빗금은 AI가 다른 카드로 짐작한 ‘AI 추론’ 축</p>${cards?`<div class="sbox"><h5>내가 고른 카드</h5><ul>${cards}</ul></div>`:''}${extra}</div></div>
+  <div><table class="sbars">${bars}</table><p class="snote">점수 그대로(한 칸 20점) · 빈 점·빗금은 AI가 다른 카드로 짐작한 ‘AI 추론’ 축</p>${cards?`<div class="sbox"><h5>내가 고른 카드</h5><ul>${cards}</ul></div>`:''}${extra}</div></div>
   ${body}
   <p class="sfoot">AI 분석은 정답이 아니라 대화의 출발점입니다 · 협상카드 NEGOCARD · rionego.github.io/bnsg-negocard</p>
   </div>`;
