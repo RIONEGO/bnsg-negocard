@@ -556,17 +556,17 @@ function renderResult(r,ans){
   <p class="note">AI 답변의 점수를 그대로 그린 지도입니다. 정답이 아니라 짝과 이야기를 나누는 출발점으로 보세요.</p>
   <section class="pdfbox"><h3>결과지 PDF</h3><p class="sub">AI 답변 전체를 붙여넣으면 1~10번 분석까지 담긴 A4 결과지가 됩니다. 비워 두면 지도와 카드만 담긴 1쪽 결과 카드가 됩니다.</p>
   <textarea id="ans" rows="5" placeholder="AI 답변을 길게 눌러 전체 복사한 뒤 붙여넣으세요">${esc(ans||S.answer||'')}</textarea>
-  <div class="copyline"><button class="btn main" type="button" id="mkSheet" style="flex:0 1 auto">결과지 PDF 만들기</button></div><div id="sheetSlot"></div></section>`;
+  <div class="copyline"><button class="btn main" type="button" id="mkSheet" style="flex:0 1 auto">결과지 PDF 만들기</button></div><p class="msg" id="sheetMsg" role="status"></p><div id="sheetSlot"></div></section>`;
   const draft={m:r.m.slice(),u:r.u.slice()};
   $('#view').querySelectorAll('.step').forEach(b=>b.onclick=()=>{const i=+b.dataset.ax;draft.m[i]=Math.max(50,Math.min(100,draft.m[i]+(+b.dataset.d)));$('#ev'+i).value=draft.m[i];draft.u=draft.u.filter(x=>x!==i);const cb=$(`[data-est="${i}"]`);if(cb)cb.checked=false});
   $('#view').querySelectorAll('.evn').forEach(n=>n.onchange=()=>{const i=+n.dataset.ax;const v=Math.max(50,Math.min(100,parseInt(n.value,10)||70));draft.m[i]=v;n.value=v;draft.u=draft.u.filter(x=>x!==i);const cb=$(`[data-est="${i}"]`);if(cb)cb.checked=false});
   $('#view').querySelectorAll('[data-est]').forEach(cb=>cb.onchange=()=>{const i=+cb.dataset.est;draft.u=cb.checked?[...new Set([...draft.u,i])]:draft.u.filter(x=>x!==i)});
   $('#applyEdit').onclick=()=>{const nr={short:false,m:draft.m.slice(),u:draft.u.slice().sort(),n:$('#pname').value.replace(/["'“”‘’<>]/g,'').trim().slice(0,40),cards:r.cards,valid:6,edit:false};history.replaceState(null,'',location.pathname+resultHash(nr));renderResult(nr)};
   $('#saveImg').onclick=()=>shareImage(r);
-  $('#mkSheet').onclick=()=>{const tx=$('#ans').value;S.answer=tx;save();buildSheet(r,tx)};
+  $('#mkSheet').onclick=()=>{const c=cleanAnswer($('#ans').value);if(c.onlyPrompt){$('#sheetMsg').innerHTML=PROMPT_MSG;$('#sheetSlot').innerHTML='';return}$('#sheetMsg').textContent='';const tx=c.text;S.answer=tx;save();buildSheet(r,tx)};
   $('#backHome').onclick=()=>{history.replaceState(null,'',location.pathname);route()};
   window.scrollTo(0,0);
-  if(ans&&ans.trim())buildSheet(r,ans);
+  if(ans&&ans.trim()){const c=cleanAnswer(ans);if(!c.onlyPrompt)buildSheet(r,c.text)}
 }
 function wrapText(ctx,text,maxW){const out=[];let line='';for(const ch of text){const t=line+ch;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=ch.trim()?ch:''}else line=t}if(line)out.push(line);return out}
 async function shareImage(r){
@@ -620,23 +620,44 @@ function mdToHTML(text){
   });
   flush();close();qflush();return out.join('\n');
 }
+const PROMPT_MSG='붙여넣은 글은 AI에게 보낸 <b>프롬프트</b>예요. AI가 돌려준 <b>답변</b>(‘1. 한 줄 정의’로 시작)을 복사해 붙여넣어 주세요. Gemini는 답변 아래 복사 아이콘(⧉)을 누르면 전체가 복사됩니다.';
+function isPromptRaw(t){return /\[협상카드 AI 성향 분석/.test(t)||/■ 답변 틀/.test(t)||/#m=①/.test(t)||/■ 카드를 고른 이유/.test(t)}
+function cleanAnswer(t){
+  t=String(t||'').replace(/\r/g,'');
+  if(!isPromptRaw(t))return {text:t,onlyPrompt:false};
+  const endP=Math.max(t.lastIndexOf('■ 참고: 협상카드 전체 목록'),t.lastIndexOf('■ 나에 대한 정보'),t.lastIndexOf('■ 원칙'),t.lastIndexOf('■ 답변 틀'));
+  const re=/(^|\n)[#\s*>]*(?:🧭\s*)?1\s*[.)]\s*\**\s*한\s*줄\s*정의/g;let last=-1,m;while((m=re.exec(t)))last=m.index;
+  if(last>endP){const a=t.slice(last).trim();if(a&&!isPromptRaw(a))return {text:a,onlyPrompt:false}}
+  return {text:'',onlyPrompt:true};
+}
+function isPromptText(t){return cleanAnswer(t).onlyPrompt}
 function parseAnswer(text){
-  text=String(text||'').replace(/&amp;/g,'&').replace(/&gt;/g,'>');
+  text=String(text||'').replace(/&amp;/g,'&').replace(/&gt;/g,'>').replace(/[０-９]/g,d=>String.fromCharCode(d.charCodeAt(0)-0xFEE0)).replace(/／/g,'/');
+  text=text.replace(/%23m%3D[^\s)"'<>]*/gi,x=>{try{return decodeURIComponent(x)}catch(e){return x}});
   let r=null;
   const lk=text.match(/https?:\/\/[^\s)]*#m=[^\s)]*/);
-  if(lk){const p=collectParams([lk[0].slice(lk[0].indexOf('#')),'']);if(p)r=resultFromParams(p);}
-  const AX=['내 성과 지향','관계 지향','주장','공감','준비의 체계성','감정 안정성'];
+  if(lk){const p=collectParams([lk[0].slice(lk[0].indexOf('#')),'']);if(p){r=resultFromParams(p);if(!r.valid)r=null}}
+  const AXR=[/^내\s*성과\s*지향/,/^관계\s*지향/,/^주장/,/^공감/,/^준비의?\s*체계성/,/^감정\s*안정성/];
   const bars={};
-  text.split('\n').forEach(l=>{const m=l.match(/\*\*([^*]+)\*\*\s*(\d{1,3})\s*\/\s*(100|5)\s*(\((?:추정|AI ?추론)\))?/);if(!m)return;const ax=AX.findIndex(a=>m[1].replace(/\s/g,'').includes(a.replace(/\s/g,'')));if(ax>=0&&!(ax in bars))bars[ax]={v:m[3]==='5'?50+(+m[2])*10:Math.min(100,+m[2]),e:!!m[4]}});
+  text.split('\n').forEach(l=>{
+    const l2=l.replace(/\*\*|__/g,'').replace(/^[\s>*\-•·▪◦–—]+/,'').trim();
+    const ax=AXR.findIndex(x=>x.test(l2));if(ax<0||(ax in bars))return;
+    const rest=l2.replace(AXR[ax],'');
+    const m=rest.match(/^\s*[:：\-–—]?\s*(\d{1,3})\s*(?:\/\s*(100|5)\b|점)/);if(!m)return;
+    const head=rest.split(/[·|]/)[0];
+    bars[ax]={v:m[2]==='5'?50+(+m[1])*10:Math.max(50,Math.min(100,+m[1])),e:/추정|AI\s*추론/.test(head)};
+  });
   if(Object.keys(bars).length>=3){
-    const m=AX.map((_,i)=>bars[i]?bars[i].v:70),u=AX.map((_,i)=>i).filter(i=>!bars[i]||bars[i].e);
+    const m=AX6.map((_,i)=>bars[i]?bars[i].v:70),u=AX6.map((_,i)=>i).filter(i=>!bars[i]||bars[i].e);
     if(!r||r.valid<6)r=Object.assign(r||{cards:[],n:'',edit:false,short:false},{m,u,valid:6});
   }
   if(!r)return null;
-  if(!r.n){const pm=text.match(/당신은\s*\**\s*[‘'"]?([^’'"*\n]{1,40}?)[’'"]?\s*\**\s*협상가입니다/);if(pm)r.n=pm[1].trim()}
+  if(r.n&&/○/.test(r.n))r.n='';
+  if(!r.n){const pm=text.match(/당신은\s*\**\s*[‘'"“]?([^’'"”*\n]{1,40}?)[’'"”]?\s*\**\s*협상가입니다/);if(pm&&!/○/.test(pm[1]))r.n=pm[1].trim()}
   if(!r.cards.length){r.cards=CATS.map(c=>Number.isInteger(S.picks[c.k])?{k:c.k,i:S.picks[c.k]}:null).filter(Boolean)}
   return r;
 }
+const AX6=['내 성과 지향','관계 지향','주장','공감','준비의 체계성','감정 안정성'];
 function resultFromParams(p){
   const sc=parseScores(p.m);const u=new Set(sc.u);
   String(p.u||'').split(/[^1-6]+/).filter(Boolean).forEach(x=>u.add(+x-1));
@@ -713,7 +734,7 @@ function renderSheetEntry(){
   <textarea id="ansIn" rows="9" placeholder="AI 답변 전체를 붙여넣으세요">${esc(S.answer||'')}</textarea>
   <div class="copyline"><button class="btn main" type="button" id="ansGo" style="flex:0 1 auto">결과지 만들기</button><button class="linkbtn" type="button" id="backHome2">카드 화면으로</button></div>
   <p class="msg" id="msg" role="status"></p>`;
-  $('#ansGo').onclick=()=>{const t=$('#ansIn').value;S.answer=t;save();const r=parseAnswer(t);if(!r){$('#msg').textContent='답변에서 성향 지도 점수를 찾지 못했어요. 2번 성향 지도까지 함께 붙여넣었는지 확인해 주세요.';return}
+  $('#ansGo').onclick=()=>{const c=cleanAnswer($('#ansIn').value);if(c.onlyPrompt){$('#msg').innerHTML=PROMPT_MSG;return}const t=c.text;S.answer=t;save();const r=parseAnswer(t);if(!r||!r.valid){$('#msg').textContent='답변에서 성향 지도 점수를 찾지 못했어요. 2번 성향 지도까지 함께 붙여넣었는지 확인해 주세요.';return}
     history.replaceState(null,'',location.pathname+resultHash(r));renderResult(r,t)};
   $('#backHome2').onclick=()=>{history.replaceState(null,'',location.pathname);route()};
   window.scrollTo(0,0);
