@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>협상카드 AI 분석</title>
+<script>
+(function(){
+  var base='/bnsg-negocard/', keys=['m','u','c','n'], p={}, s=location.pathname+'?'+location.search+'#'+location.hash;
+  for(var k=0;k<3&&/%[0-9A-Fa-f]{2}/.test(s);k++){try{s=decodeURIComponent(s)}catch(e){break}}
+  for(k=0;k<3&&/&amp;/i.test(s);k++){s=s.replace(/&amp;/gi,'&')}
+  var parts=s.split(/[&?#]/);
+  for(var i=0;i<parts.length;i++){var kv=parts[i],j=kv.indexOf('=');if(j<1)continue;var key=kv.slice(0,j);key=key.slice(key.lastIndexOf('/')+1).toLowerCase();if(keys.indexOf(key)>=0&&!(key in p))p[key]=kv.slice(j+1)}
+  if(!('m' in p)){location.replace(base);return}
+  var out=[];for(i=0;i<keys.length;i++){if(keys[i] in p)out.push(keys[i]+'='+encodeURIComponent(p[keys[i]]).replace(/%2C/gi,','))}
+  location.replace(base+'#'+out.join('&'));
+})();
+</script></head>
+<body style="background:#3f3f3f;color:#f5f5f2;font:16px/1.6 sans-serif;padding:24px">
+<p>협상카드 페이지로 이동합니다. 이동하지 않으면 <a style="color:#ffc000" href="/bnsg-negocard/">여기를 누르세요</a>.</p>
+</body></html>
