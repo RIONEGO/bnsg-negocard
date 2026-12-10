@@ -115,8 +115,8 @@ const AIN={chatgpt:'ChatGPT',claude:'Claude',gemini:'Gemini'};
 const $=s=>document.querySelector(s);
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const qs=new URLSearchParams(location.search);const hs=new URLSearchParams(location.hash.slice(1));
-const CSV=hs.get('d')||'';
-const DEMO=qs.get('demo')==='1'||!CSV;
+let CSV=hs.get('d')||'';const SK=hs.get('k')||'';
+const DEMO=qs.get('demo')==='1'||(!CSV&&!SK);
 let ROWS=[],LOADED=null;
 
 /* ---------- data ---------- */
@@ -162,8 +162,15 @@ function courseOf(t){
   const k=new Date(t+9*3600e3),mm=String(k.getUTCMonth()+1).padStart(2,'0'),dd=String(k.getUTCDate()).padStart(2,'0'),h=k.getUTCHours();
   return mm+dd+'_'+(h<12?'오전':h<18?'오후':'저녁')+' 강의';
 }
+async function srcFromKey(){
+  const r=await fetch('src.enc.json?t='+Date.now());const j=await r.json();
+  const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('negocard-src:'+SK)),'AES-GCM',false,['decrypt']);
+  const b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(j.iv)},key,b(j.ct)));
+}
 async function load(){
   $('#msg').innerHTML='';
+  if(!DEMO&&!CSV){try{CSV=await srcFromKey()}catch(e){$('#msg').innerHTML='<div class="err">대시보드 링크의 열쇠(#k=…)가 맞지 않습니다. 받은 링크 전체로 열어 주세요.</div>';ROWS=[];return}}
   if(DEMO){ROWS=demoRows();$('#demo').innerHTML='<div class="demo"><b>예시 데이터</b>로 보는 화면입니다(가상 참가자 62명). 실제 수집을 연결하면 참가자 결과가 여기에 쌓입니다.</div>';LOADED=new Date();return}
   try{
     if(!SCHED.length)await loadSchedule();
