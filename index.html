@@ -238,7 +238,7 @@ body.printing .sgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)!importa
 
 <footer class="pad">
   <div class="wrap">
-    <p>이 페이지는 입력한 내용을 서버로 보내지 않습니다. 다시 들어와도 이어서 할 수 있도록 이 기기의 브라우저에만 임시로 저장됩니다.</p>
+    <p>이 페이지는 입력한 내용을 서버로 보내지 않습니다. 다시 들어와도 이어서 할 수 있도록 이 기기의 브라우저에만 임시로 저장됩니다. 결과 화면에서 ‘익명으로 참여하기’를 누른 경우에만 카드·점수 등 익명 결과가 프로그램 통계로 전송됩니다.</p>
     <p>AI 분석은 성격 검사가 아니라 대화의 출발점입니다. 맞는 부분과 아닌 부분을 직접 가려 보세요.</p>
     <p class="confirm" id="resetRow"><button type="button" id="resetBtn">처음부터 다시 하기</button></p>
     <p>© 비즈니스협상전략그룹 류재언 변호사 · 협상카드(NEGOCARD)</p>
@@ -260,6 +260,11 @@ const CATS=[
 const ROLES=['영업·세일즈','구매·조달','기획·전략','경영진','인사·노무','법무·계약','연구·개발','기타'];
 const PARTNERS=['고객사','협력사·공급사','사내 다른 부서','상사·경영진','노조·직원','투자자·파트너'];
 const KEY='negocard-ai-v1';
+const STAT_URL='https://docs.google.com/forms/d/e/1FAIpQLSemq3KDgmkTYFp0UWfOdQcQZACm1Xl1teRC5JuvkiApUpX9mg/formResponse';  // 구글 설문지(bnsgmaster) 응답 주소
+const STAT_ENTRY='entry.72760191';          // 설문지 질문 칸 번호(entry.숫자)
+const STAT_RETAIN='수집일로부터 1년 후 삭제';
+const STAT_CONTACT='bnsgmaster@gmail.com';
+const gFresh=()=>(S.g&&S.gAt&&Date.now()-S.gAt<12*3600e3)?S.g:'';
 const blankState=()=>({step:0,picks:{},reasons:{},role:'',roleText:'',partners:[],concern:'',mbti:'',beh:{},pos:'',peer:null,answer:''});
 const BEH=[{k:'b1',tag:'첫 제안',q:'첫 제안(숫자·조건)은 누가 먼저 했나요?',o:['내가 먼저','상대가 먼저','기억나지 않음']},{k:'b2',tag:'첫 양보',q:'먼저 양보한 쪽은?',o:['내가 먼저','상대가 먼저','비슷하게','양보 없음']},{k:'b3',tag:'상대 이유 확인',q:'상대가 그 조건을 원하는 진짜 이유를 질문으로 확인했나요?',o:['질문해서 확인','추측만 함','묻지 못함']},{k:'b4',tag:'결렬 시 대안',q:'결렬되면 쓸 대안(다른 거래처·다른 방법)이 있었나요?',o:['있었고 염두에 둠','있었지만 생각 못 함','없었음']},{k:'b5',tag:'합의 확정',q:'합의 내용을 그 자리에서 정리해 확인했나요?',o:['문서·메일로 확정','말로만 확인','합의했지만 확인 못 함','합의 안 됨']}];
 const POS=['우위(내가 갑)','대등','열위(내가 을)','상황마다 다름'];
@@ -449,7 +454,7 @@ function renderDone(){
   const refresh=()=>{out.value=buildPrompt(false);if(n===7)ais.forEach(a=>a.href=aiHref(a.dataset.ai));save()};refresh();
   ais.forEach(a=>a.onclick=e=>{
     if(n<7){e.preventDefault();return}
-    const ok=syncCopy(buildPrompt(false));
+    S.ai=a.dataset.ai;save();const ok=syncCopy(buildPrompt(false));
     $('#msg').textContent=a.dataset.ai==='gemini'?'Gemini가 열렸어요. 입력창을 길게 눌러 붙여넣고 전송하세요.':(ok?'AI가 열렸어요. 입력창이 비었거나 잘려 보이면 지우고 붙여넣기 하세요(이미 복사됨).':'AI가 열렸어요. 입력창이 비어 있으면 아래 \'프롬프트만 복사하기\'를 눌러 주세요.');
   });
   $('#view').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
@@ -535,7 +540,7 @@ function editorHTML(r){
   <label for="pname" class="lab" style="margin-top:12px">페르소나 이름 <small>AI 답변 1번의 ○○○</small></label><input type="text" id="pname" maxlength="40" value="${esc(r.n)}" placeholder="예: 관계를 지키는 분석형">
   <div class="copyline"><button class="btn main" type="button" id="applyEdit" style="flex:0 1 auto">지도에 반영</button></div></div>`;
 }
-function renderResult(r,ans){
+function renderResult(r,ans){if(STAT_URL){const _h=resultHash(r);if(S.statFor!==_h){S.sex='';S.age='';S.statFor=_h;save()}}
   $('#hand').hidden=true;
   const cards=r.cards.map(x=>{const c=CATS.find(c=>c.k===x.k);return `<li><span class="code" style="--c:${c.ink}">${x.k}-${x.i+1}</span><p class="t">${esc(c.cards[x.i])}</p></li>`}).join('');
   const notice=r.valid===0?'AI 링크에서 점수를 읽지 못했어요. AI 답변 2번(성향 지도)의 점수를 보고 아래에 직접 넣어 주세요.':(r.valid<6?(r.short?'AI 링크의 점수가 6개보다 적어 어느 축이 빠졌는지 알 수 없어요. 지도 아래 ‘점수 고치기’에서 여섯 축을 모두 AI 답변과 대조해 주세요.':`AI 링크에서 ${6-r.valid}개 축의 점수를 읽지 못해(또는 보류) 70점(AI 추론)으로 그렸어요. 지도 아래 ‘점수 고치기’에서 맞춰 주세요.`):'');
@@ -554,6 +559,7 @@ function renderResult(r,ans){
   <div class="copyline"><button class="btn main" type="button" id="saveImg" style="flex:0 1 auto">이미지로 저장</button><button class="linkbtn" type="button" id="backHome">카드 다시 고르기</button></div>
   <div id="shareOut" class="shareimg"></div>
   <p class="note">AI 답변의 점수를 그대로 그린 지도입니다. 정답이 아니라 짝과 이야기를 나누는 출발점으로 보세요.</p>
+  ${STAT_URL&&STAT_ENTRY?`<section class="pdfbox" id="statBox"><h3>프로그램 통계에 익명으로 참여하기 <small>(선택)</small></h3><p class="sub">이름·회사·고민은 보내지 않습니다. 고른 카드와 점수 같은 익명 결과만 모아, 비즈니스협상전략그룹이 프로그램 전체의 경향을 보는 데만 활용합니다. 누르지 않으면 아무것도 전송되지 않습니다.</p><details class="sub" style="margin:4px 0 10px"><summary>보내는 항목 보기</summary>고른 카드 7장 · 6축 점수 · AI가 붙인 이름 · 행동 5문항 답 · 협상 위치 · 직무 분야 · 짝 카드 · 사용한 AI · (고르신 경우) 성별·연령대<br>보내지 않는 것: 이름 · 회사 · 직책 · 고른 이유 · 고민 · MBTI<br>운영: 비즈니스협상전략그룹 · 보관: ${STAT_RETAIN} · 문의: ${STAT_CONTACT}<br>참여하지 않아도 분석과 결과지는 그대로 이용할 수 있습니다.</details><div class="field" style="margin-bottom:8px"><span class="lab">성별 <small>(선택 · 고르지 않아도 됩니다)</small></span><div class="chips">${['여성','남성'].map(o=>`<button class="chip" type="button" data-sex="${o}" aria-pressed="${S.sex===o}">${o}</button>`).join('')}</div></div><div class="field" style="margin-bottom:8px"><span class="lab">연령대 <small>(선택)</small></span><div class="chips">${['20대','30대','40대','50대 이상'].map(o=>`<button class="chip" type="button" data-age="${o}" aria-pressed="${S.age===o}">${o}</button>`).join('')}</div></div>${gFresh()?`<input type="hidden" id="statCls" value="${esc(gFresh())}">`:''}<div class="copyline"><button class="btn main" type="button" id="sendStat" style="flex:0 1 auto">익명으로 참여하기</button></div><p class="msg" id="statMsg" role="status"></p></section>`:''}
   <section class="pdfbox"><h3>결과지 PDF</h3><p class="sub">AI 답변 전체를 붙여넣으면 1~10번 분석까지 담긴 A4 결과지가 됩니다. 비워 두면 지도와 카드만 담긴 1쪽 결과 카드가 됩니다.</p>
   <textarea id="ans" rows="5" placeholder="AI 답변을 길게 눌러 전체 복사한 뒤 붙여넣으세요">${esc(ans||S.answer||'')}</textarea>
   <div class="copyline"><button class="btn main" type="button" id="mkSheet" style="flex:0 1 auto">결과지 PDF 만들기</button></div><p class="msg" id="sheetMsg" role="status"></p><div id="sheetSlot"></div></section>`;
@@ -563,10 +569,34 @@ function renderResult(r,ans){
   $('#view').querySelectorAll('[data-est]').forEach(cb=>cb.onchange=()=>{const i=+cb.dataset.est;draft.u=cb.checked?[...new Set([...draft.u,i])]:draft.u.filter(x=>x!==i)});
   $('#applyEdit').onclick=()=>{const nr={short:false,m:draft.m.slice(),u:draft.u.slice().sort(),n:$('#pname').value.replace(/["'“”‘’<>]/g,'').trim().slice(0,40),cards:r.cards,valid:6,edit:false};history.replaceState(null,'',location.pathname+resultHash(nr));renderResult(nr)};
   $('#saveImg').onclick=()=>shareImage(r);
+  if(STAT_URL&&$('#sendStat'))setupStat(r);
   $('#mkSheet').onclick=()=>{const c=cleanAnswer($('#ans').value);if(c.onlyPrompt){$('#sheetMsg').innerHTML=PROMPT_MSG;$('#sheetSlot').innerHTML='';return}$('#sheetMsg').textContent='';const tx=c.text;S.answer=tx;save();buildSheet(r,tx)};
   $('#backHome').onclick=()=>{history.replaceState(null,'',location.pathname);route()};
   window.scrollTo(0,0);
   if(ans&&ans.trim()){const c=cleanAnswer(ans);if(!c.onlyPrompt)buildSheet(r,c.text)}
+}
+function statSid(r){const k='negocard-sid-'+resultHash(r);let v='';try{v=localStorage.getItem(k)||'';if(!v){v=(Math.random().toString(36).slice(2,10)+Date.now().toString(36)).slice(0,16);localStorage.setItem(k,v)}}catch(e){v=(Math.random().toString(36).slice(2,12)+'x').slice(0,12)}return v}
+function statRecord(r){
+  const cards={};(r.cards||[]).forEach(c=>{if(c&&c.k)cards[c.k]=c.k+(c.i+1)});
+  const mine=CATS.every(c=>Number.isInteger(S.picks[c.k]))&&CATS.every(c=>!cards[c.k]||cards[c.k]===c.k+(S.picks[c.k]+1));
+  const L=mine?S:{beh:{},picks:{}};
+  const rec={sid:statSid(r),cls:(($('#statCls')||{}).value||'').replace(/[^0-9A-Za-z가-힣_·-]/g,'').slice(0,30),ai:mine?(S.ai||''):'',sex:S.sex||'',age:S.age||'',n:(r.n||'').slice(0,40),peer:mine&&Number.isInteger(S.peer)?'G'+(S.peer+1):'',pos:mine?(S.pos||''):'',role:mine?(S.role||''):'',ver:'v15'};
+  CATS.forEach(c=>{rec[c.k]=cards[c.k]||(Number.isInteger(L.picks[c.k])?c.k+(L.picks[c.k]+1):'')});
+  BEH.forEach(b=>{rec[b.k]=(L.beh||{})[b.k]||''});
+  r.m.forEach((v,i)=>rec['m'+(i+1)]=Math.max(50,Math.min(100,Math.round(+v||70))));rec.u=(r.u||[]).map(i=>i+1).join(',');
+  return {rec,mine};
+}
+function setupStat(r){
+  const fk='negocard-sent-'+resultHash(r);let sent=false;try{sent=!!localStorage.getItem(fk)}catch(e){}
+  $('#view').querySelectorAll('[data-sex],[data-age]').forEach(c=>c.onclick=()=>{const k=c.dataset.sex?'sex':'age',v=c.dataset[k];S[k]=S[k]===v?'':v;save();$('#view').querySelectorAll('[data-'+k+']').forEach(x=>x.setAttribute('aria-pressed',S[k]===x.dataset[k]))});
+  const b=$('#sendStat'),msg=t=>$('#statMsg').textContent=t;
+  if(!statRecord(r).mine)msg('이 화면에는 행동 5문항·위치 답이 없어 카드와 점수만 보내집니다. 카드를 고른 처음 화면에서 ‘AI 답변으로 결과지 PDF 만들기’로 열면 함께 보내집니다.');
+  if(sent){b.disabled=true;b.textContent='참여 완료';msg('이 결과로 이미 참여하셨습니다. 고맙습니다.')}
+  b.onclick=()=>{const {rec}=statRecord(r);if(CATS.some(c=>!rec[c.k])){msg('카드 7장 정보가 없어 보낼 수 없어요.');return}
+    b.disabled=true;msg('보내는 중…');rec.t=Date.now();
+    const done=()=>{try{localStorage.setItem(fk,'1')}catch(e){}b.textContent='참여 완료';msg('참여해 주셔서 고맙습니다.')};
+    const body=new URLSearchParams();body.append(STAT_ENTRY,JSON.stringify(rec));
+    fetch(STAT_URL,{method:'POST',mode:'no-cors',body}).then(done).catch(()=>{b.disabled=false;msg('보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 다시 눌러도 두 번 저장되지 않습니다.')})};
 }
 function wrapText(ctx,text,maxW){const out=[];let line='';for(const ch of text){const t=line+ch;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=ch.trim()?ch:''}else line=t}if(line)out.push(line);return out}
 async function shareImage(r){
@@ -768,6 +798,7 @@ function start(data){
   document.head.appendChild(css);
   resetRow(false);
   try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(blankState(),JSON.parse(raw))}catch(e){}
+  try{const g=new URLSearchParams(location.search).get('g');if(g){S.g=g.replace(/[^0-9A-Za-z가-힣_·-]/g,'').slice(0,30);S.gAt=Date.now();save()}}catch(e){}
   if(data&&data.picks)S=Object.assign(blankState(),data);
   window.NEGOCARD_PROMPT=buildPrompt;
   window.NEGOCARD_SHORT=()=>decodeURIComponent(shortQ());window.NEGOCARD_FULLQ=()=>fullQ().length;
