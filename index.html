@@ -262,7 +262,7 @@ const PARTNERS=['고객사','협력사·공급사','사내 다른 부서','상�
 const KEY='negocard-ai-v1';
 const STAT_URL='https://docs.google.com/forms/d/e/1FAIpQLSemq3KDgmkTYFp0UWfOdQcQZACm1Xl1teRC5JuvkiApUpX9mg/formResponse';  // 구글 설문지(bnsgmaster) 응답 주소
 const STAT_ENTRY='entry.72760191';          // 설문지 질문 칸 번호(entry.숫자)
-const STAT_RETAIN='수집일로부터 1년 후 삭제';
+const STAT_RETAIN='수집일로부터 3년 후 삭제';
 const STAT_CONTACT='bnsgmaster@gmail.com';
 const gFresh=()=>(S.g&&S.gAt&&Date.now()-S.gAt<12*3600e3)?S.g:'';
 const blankState=()=>({step:0,picks:{},reasons:{},role:'',roleText:'',partners:[],concern:'',mbti:'',beh:{},pos:'',peer:null,answer:''});
